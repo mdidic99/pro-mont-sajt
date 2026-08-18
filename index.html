@@ -1,3 +1,6 @@
+bash
+
+cat > /home/claude/index.html << 'HTMLEOF'
 <!DOCTYPE html>
 <html lang="sr">
 <head>
@@ -114,6 +117,7 @@
   .btn-outline:hover{background:rgba(28,33,40,0.06);}
   .btn-sm{padding:9px 16px; font-size:13px;}
   .btn:active{transform:scale(0.98);}
+  .btn:disabled{opacity:0.6; cursor:default;}
   .menu-toggle{display:none; background:none; border:none; cursor:pointer;}
   @media (max-width:900px){
     .nav-links{display:none;}
@@ -335,9 +339,9 @@
   .contact-list .ct-val{font-size:16px; font-weight:500; font-family:'Space Grotesk', sans-serif;}
   .map-box{
     background:var(--cloud); border:1px solid var(--line); border-radius:8px;
-    min-height:260px; display:flex; align-items:center; justify-content:center;
-    color:var(--steel); text-align:center; padding:24px; font-size:13.5px;
+    min-height:260px; overflow:hidden;
   }
+  .map-box iframe{width:100%; height:320px; display:block; border:0;}
 
   footer{
     background:var(--ink); color:rgba(245,246,247,0.5);
@@ -527,7 +531,7 @@
         <span class="section-tag">Kontaktirajte nas</span>
         <h2>Zakažite merenje ili pošaljite upit</h2>
       </div>
-      <p>Popunite formu — poruka se šalje direktno na naš broj preko WhatsApp-a, ili nas pozovite odmah.</p>
+      <p>Popunite formu — poruka stiže i na WhatsApp i na email, ili nas pozovite odmah.</p>
     </div>
 
     <div class="forms-wrap">
@@ -562,7 +566,7 @@
             <textarea id="m-napomena" placeholder="Broj prozora/vrata, sprat, ulaz..."></textarea>
           </div>
           <div class="form-actions">
-            <button type="button" class="btn btn-primary btn-sm" data-action="whatsapp" data-form="merenje">Pošaljite preko WhatsApp-a</button>
+            <button type="button" class="btn btn-primary btn-sm" data-action="send" data-form="merenje">Pošaljite upit</button>
             <a href="tel:0600190202" class="btn btn-outline btn-sm">Pozovite odmah</a>
           </div>
           <div class="form-status" data-status-for="merenje"></div>
@@ -600,7 +604,7 @@
             <div class="form-error" data-error-for="u-poruka">Unesite kratak opis.</div>
           </div>
           <div class="form-actions">
-            <button type="button" class="btn btn-primary btn-sm" data-action="whatsapp" data-form="upit">Pošaljite preko WhatsApp-a</button>
+            <button type="button" class="btn btn-primary btn-sm" data-action="send" data-form="upit">Pošaljite upit</button>
             <a href="tel:0600190202" class="btn btn-outline btn-sm">Pozovite odmah</a>
           </div>
           <div class="form-status" data-status-for="upit"></div>
@@ -626,7 +630,7 @@
         </li>
         <li>
           <div class="ci"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#3D5A73" stroke-width="1.8"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></div>
-          <div><div class="ct-label">Radno područje</div><div class="ct-val">Kragujevac i okolina</div></div>
+          <div><div class="ct-label">Adresa</div><div class="ct-val">Jovana Ristića 127, Kragujevac</div></div>
         </li>
         <li>
           <div class="ci"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#3D5A73" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></div>
@@ -635,9 +639,12 @@
       </ul>
     </div>
     <div class="map-box">
-      Ovde možete ubaciti Google Maps mapu sa lokacijom vaše radnje —<br><br>
-      <span class="mono" style="font-size:12px;">&lt;iframe src="google-maps-link"&gt;</span>
-      <br><br>otvorite Google Maps, pronađite adresu, kliknite "Deli" → "Ugradi mapu" i zalepite kod ovde.
+      <iframe
+        src="https://www.google.com/maps?q=Jovana+Ristica+127,+Kragujevac,+Srbija&output=embed"
+        loading="lazy"
+        referrerpolicy="no-referrer-when-downgrade"
+        title="Lokacija Pro Mont Kragujevac">
+      </iframe>
     </div>
   </div>
 </section>
@@ -645,12 +652,19 @@
 <footer>
   <div class="wrap footer-wrap">
     <div><strong>Pro Mont Kragujevac</strong> — PVC i aluminijumska stolarija</div>
-    <div>060/019-0202 · Kragujevac, Srbija</div>
+    <div>060/019-0202 · Jovana Ristića 127, Kragujevac</div>
   </div>
 </footer>
 
 <script>
   var WHATSAPP_NUMBER = "381600190202";
+
+  // NAPOMENA ZA VLASNIKA SAJTA:
+  // Da bi upiti stizali i na email, napravite besplatan nalog na formspree.io,
+  // napravite formu i zamenite "YOUR_FORM_ID" ispod vasim ID-jem
+  // (dobijate ga u linku https://formspree.io/f/XXXXXXX).
+  var FORMSPREE_ID = "YOUR_FORM_ID";
+  var FORMSPREE_URL = "https://formspree.io/f/" + FORMSPREE_ID;
 
   function showError(id, show){
     var el = document.querySelector('[data-error-for="'+id+'"]');
@@ -666,15 +680,25 @@
     f.addEventListener('input', function(){ showError(f.id, false); });
   });
 
-  document.querySelectorAll('[data-action="whatsapp"]').forEach(function(btn){
+  function sendToFormspree(dataObject){
+    if(FORMSPREE_ID === "YOUR_FORM_ID") return; // nije jos povezano, preskace se
+    fetch(FORMSPREE_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify(dataObject)
+    }).catch(function(){ /* email deo je tih ako ne uspe, WhatsApp i dalje radi */ });
+  }
+
+  document.querySelectorAll('[data-action="send"]').forEach(function(btn){
     btn.addEventListener('click', function(){
       var formType = btn.getAttribute('data-form');
       var message = '';
       var valid = true;
+      var dataObject = {};
 
       if(formType === 'merenje'){
         var ime = val('m-ime'), tel = val('m-telefon'), adresa = val('m-adresa');
-        if(!ime){ showError('m-ime', true); valid = false; } 
+        if(!ime){ showError('m-ime', true); valid = false; }
         if(!tel){ showError('m-telefon', true); valid = false; }
         if(!adresa){ showError('m-adresa', true); valid = false; }
         if(!valid) return;
@@ -684,6 +708,12 @@
           "Adresa: " + adresa + "%0A" +
           "Zeljeni datum: " + (val('m-datum') || "nije naveden") + "%0A" +
           "Napomena: " + (val('m-napomena') || "-");
+        dataObject = {
+          tip: "Zakazivanje merenja",
+          ime: ime, telefon: tel, adresa: adresa,
+          datum: val('m-datum') || "nije naveden",
+          napomena: val('m-napomena') || "-"
+        };
       } else {
         var uime = val('u-ime'), utel = val('u-telefon'), uporuka = val('u-poruka');
         if(!uime){ showError('u-ime', true); valid = false; }
@@ -695,10 +725,16 @@
           "Telefon: " + utel + "%0A" +
           "Tip usluge: " + val('u-tip') + "%0A" +
           "Opis: " + uporuka;
+        dataObject = {
+          tip: "Upit za porudzbinu",
+          ime: uime, telefon: utel,
+          usluga: val('u-tip'), opis: uporuka
+        };
       }
 
       var url = "https://wa.me/" + WHATSAPP_NUMBER + "?text=" + message;
       window.open(url, '_blank');
+      sendToFormspree(dataObject);
 
       var status = document.querySelector('[data-status-for="'+formType+'"]');
       if(status){
@@ -711,3 +747,5 @@
 
 </body>
 </html>
+HTMLEOF
+echo "done"
